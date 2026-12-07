@@ -162,6 +162,13 @@ export function initResources(agentDir: string): void {
   syncResourceDir(join(resourcesDir, 'agents'), join(agentDir, 'agents'))
   syncResourceDir(join(resourcesDir, 'skills'), join(agentDir, 'skills'))
 
+  // Copy routing.json template if it doesn't exist yet (never overwrite user config)
+  const routingSource = join(resourcesDir, 'agents', 'routing.json')
+  const routingDest = join(agentDir, 'routing.json')
+  if (existsSync(routingSource) && !existsSync(routingDest)) {
+    cpSync(routingSource, routingDest)
+  }
+
   // Ensure all newly copied files are owner-writable so the next run can
   // overwrite them (covers extensions, agents, and skills in one walk).
   makeTreeWritable(agentDir)

@@ -1,0 +1,21 @@
+{
+  "defaultBackend": "pi",
+  "cursorCliPath": "agent",
+  "cursorDefaultFlags": ["--force", "--output-format", "stream-json", "--trust", "--approve-mcps"],
+  "rules": [
+    {
+      "agent": "cursor-worker",
+      "backend": "cursor-cli"
+    },
+    {
+      "agent": "cursor-scout",
+      "backend": "cursor-cli",
+      "cursorMode": "ask"
+    },
+    {
+      "agent": "cursor-researcher",
+      "backend": "cursor-cli",
+      "cursorMode": "ask"
+    }
+  ]
+}

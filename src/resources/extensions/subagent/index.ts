@@ -24,6 +24,8 @@ import { type ExtensionAPI, getMarkdownTheme } from "@gsd/pi-coding-agent";
 import { Container, Markdown, Spacer, Text } from "@gsd/pi-tui";
 import { Type } from "@sinclair/typebox";
 import { type AgentConfig, type AgentScope, discoverAgents } from "./agents.js";
+import { type ResolvedBackend, resolveBackend } from "./routing.js";
+import { type CursorResult, runCursorAgent, stopLiveCursorAgents } from "./cursor-runner.js";
 import {
 	type IsolationEnvironment,
 	type IsolationMode,
@@ -292,6 +294,52 @@ async function runSingleAgent(
 		};
 	}
 
+	// --- Cursor CLI dispatch ---
+	const backend = resolveBackend(agentName);
+	if (backend.type === "cursor-cli") {
+		const cursorResult = await runCursorAgent(
+			backend,
+			agent,
+			task,
+			cwd ?? defaultCwd,
+			step,
+			signal,
+			onUpdate
+				? (text, usage) => {
+						onUpdate({
+							content: [{ type: "text", text: text || "(running via Cursor CLI...)" }],
+							details: makeDetails([{
+								agent: agentName,
+								agentSource: agent.source,
+								task,
+								exitCode: -1,
+								messages: [],
+								stderr: "",
+								usage,
+								model: agent.model,
+								step,
+							}]),
+						});
+					}
+				: undefined,
+		);
+		const singleResult: SingleResult = {
+			agent: cursorResult.agent,
+			agentSource: cursorResult.agentSource,
+			task: cursorResult.task,
+			exitCode: cursorResult.exitCode,
+			messages: cursorResult.messages,
+			stderr: cursorResult.stderr,
+			usage: cursorResult.usage,
+			model: cursorResult.model,
+			stopReason: cursorResult.stopReason,
+			errorMessage: cursorResult.errorMessage,
+			step: cursorResult.step,
+		};
+		return singleResult;
+	}
+
+	// --- Default pi process dispatch ---
 	const args: string[] = ["--mode", "json", "-p", "--no-session"];
 	if (agent.model) args.push("--model", agent.model);
 	if (agent.tools && agent.tools.length > 0) args.push("--tools", agent.tools.join(","));
@@ -473,7 +521,7 @@ const SubagentParams = Type.Object({
 
 export default function (pi: ExtensionAPI) {
 	pi.on("session_shutdown", async () => {
-		await stopLiveSubagents();
+		await Promise.all([stopLiveSubagents(), stopLiveCursorAgents()]);
 	});
 
 	// /subagent command - list available agents
